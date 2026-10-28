@@ -8,7 +8,7 @@
             <Filter ref="defaultFilter"/>
 
             <!-- Sets -->
-            <Set ref="ddc_000"/>
+            <!--<Set ref="ddc_000"/>
             <Set ref="ddc_010"/>
             <Set ref="ddc_020"/>
             <Set ref="ddc_030"/>
@@ -107,7 +107,7 @@
             <Set ref="ddc_960"/>
             <Set ref="ddc_970"/>
             <Set ref="ddc_980"/>
-            <Set ref="ddc_990"/>
+            <Set ref="ddc_990"/>-->
 
             <!-- Formats -->
             <Format ref="oaidc"/>

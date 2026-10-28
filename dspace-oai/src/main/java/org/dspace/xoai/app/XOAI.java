@@ -483,6 +483,12 @@ public class XOAI {
                 doc.addField(key + ".authority", dc.getAuthority());
                 doc.addField(key + ".confidence", dc.getConfidence() + "");
             }
+            if (field.getMetadataSchema().getName().equals("dc")
+                && field.getElement().equals("subject")
+                && field.getQualifier() != null
+                && field.getQualifier().equals("ddc")) {
+                doc.addField("item.ddc", dc.getValue());
+            }
         }
 
         for (String f : getFileFormats(item)) {

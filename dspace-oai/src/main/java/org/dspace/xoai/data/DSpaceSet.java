@@ -33,6 +33,10 @@ public class DSpaceSet extends Set {
         return new Set("col_" + handle.replace('/', '_'), checkName(name));
     }
 
+    public static Set newDSpaceDDCSet(String ddc) {
+        return new Set("ddc:" + ddc, "DDC " + ddc);
+    }
+
     public DSpaceSet(Community c) {
         super("com_" + c.getHandle().replace('/', '_'), checkName(c.getName()));
     }

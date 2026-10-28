@@ -7,6 +7,7 @@
  */
 package org.dspace.xoai.services.impl.xoai;
 
+import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,9 +20,14 @@ import org.apache.logging.log4j.Logger;
 import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.DSpaceObject;
+import org.dspace.content.MetadataField;
+import org.dspace.content.MetadataSchemaEnum;
+import org.dspace.content.MetadataValue;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.CollectionService;
 import org.dspace.content.service.CommunityService;
+import org.dspace.content.service.MetadataFieldService;
+import org.dspace.content.service.MetadataValueService;
 import org.dspace.core.Context;
 import org.dspace.handle.factory.HandleServiceFactory;
 import org.dspace.handle.service.HandleService;
@@ -38,12 +44,16 @@ public class DSpaceSetRepository implements SetRepository {
     private final HandleService handleService;
     private final CommunityService communityService;
     private final CollectionService collectionService;
+    private final MetadataFieldService metadataFieldService;
+    private final MetadataValueService metadataValueService;
 
     public DSpaceSetRepository(Context context) {
         _context = context;
         handleService = HandleServiceFactory.getInstance().getHandleService();
         communityService = ContentServiceFactory.getInstance().getCommunityService();
         collectionService = ContentServiceFactory.getInstance().getCollectionService();
+        metadataFieldService = ContentServiceFactory.getInstance().getMetadataFieldService();
+        metadataValueService = ContentServiceFactory.getInstance().getMetadataValueService();
     }
 
     private int getCommunityCount() {
@@ -118,9 +128,28 @@ public class DSpaceSetRepository implements SetRepository {
         return array;
     }
 
+    private List<Set> ddcSets() {
+        List<Set> array = new ArrayList<Set>();
+
+        try {
+            MetadataField ddcMetadataField = metadataFieldService.findByElement(
+                _context,
+                MetadataSchemaEnum.DC.getName(),
+                "subject",
+                "ddc");
+            List<MetadataValue> ddcs = metadataValueService.findByField(_context, ddcMetadataField);
+            for (MetadataValue ddc : ddcs) {
+                array.add(DSpaceSet.newDSpaceDDCSet(ddc.getValue()));
+            }
+        } catch (SQLException | IOException e) {
+            log.error(e.getMessage(), e);
+        }
+        return array;
+    }
+
     @Override
     public ListSetsResult retrieveSets(int offset, int length) {
-        // Only database sets (virtual sets are added by lyncode common library)
+        // database sets
         log.debug("Querying sets. Offset: " + offset + " - Length: " + length);
         List<Set> array = new ArrayList<Set>();
         int communityCount = this.getCommunityCount();
