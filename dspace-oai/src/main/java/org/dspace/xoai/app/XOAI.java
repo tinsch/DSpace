@@ -75,6 +75,7 @@ import org.dspace.xoai.services.api.solr.SolrServerResolver;
 import org.dspace.xoai.solr.DSpaceSolrSearch;
 import org.dspace.xoai.solr.exceptions.DSpaceSolrException;
 import org.dspace.xoai.solr.exceptions.DSpaceSolrIndexerException;
+import org.dspace.xoai.util.DdcUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
@@ -487,7 +488,10 @@ public class XOAI {
                 && field.getElement().equals("subject")
                 && field.getQualifier() != null
                 && field.getQualifier().equals("ddc")) {
-                doc.addField("item.ddc", dc.getValue());
+                var ddcNumbers = DdcUtils.extractDdcNumbers(dc.getValue());
+                for (String ddcNumber : ddcNumbers) {
+                    doc.addField("item.ddc", ddcNumber);
+                }
             }
         }
 

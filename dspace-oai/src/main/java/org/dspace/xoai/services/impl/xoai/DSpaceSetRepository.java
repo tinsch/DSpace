@@ -10,7 +10,9 @@ package org.dspace.xoai.services.impl.xoai;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.stream.Stream;
 
 import com.lyncode.xoai.dataprovider.core.ListSetsResult;
 import com.lyncode.xoai.dataprovider.core.Set;
@@ -32,6 +34,7 @@ import org.dspace.core.Context;
 import org.dspace.handle.factory.HandleServiceFactory;
 import org.dspace.handle.service.HandleService;
 import org.dspace.xoai.data.DSpaceSet;
+import org.dspace.xoai.util.DdcUtils;
 
 /**
  * @author Lyncode Development Team (dspace at lyncode dot com)
@@ -56,80 +59,50 @@ public class DSpaceSetRepository implements SetRepository {
         metadataValueService = ContentServiceFactory.getInstance().getMetadataValueService();
     }
 
-    private int getCommunityCount() {
+    /**
+     * Produce a list of DSpaceCommunitySet.  The list is the full
+     * list of Communities ordered alphabetically by name.
+     *
+     * @return the Community list with communities converted into DSpaceSets.
+     */
+    private List<Set> communities() {
+        List<Set> communities = new ArrayList<>();
         try {
             List<Community> communityList = communityService.findAll(_context);
-
-            return communityList.size();
-        } catch (SQLException e) {
-            log.error(e.getMessage(), e);
-        }
-        return 0;
-    }
-
-    private int getCollectionCount() {
-        try {
-            List<Collection> collectionList = collectionService.findAll(_context);
-
-            return collectionList.size();
-        } catch (SQLException e) {
-            log.error(e.getMessage(), e);
-        }
-        return 0;
-    }
-
-    /**
-     * Produce a list of DSpaceCommunitySet.  The list is a segment of the full
-     * list of Community ordered alphabetically by name.
-     *
-     * @param offset start this far down the list of Community.
-     * @param length return up to this many Sets.
-     * @return some Sets representing the Community list segment.
-     */
-    private List<Set> community(int offset, int length) {
-        List<Set> array = new ArrayList<Set>();
-
-        try {
-            List<Community> communityList = communityService.findAll(_context, length, offset);
-
             for (Community community : communityList) {
-                array.add(DSpaceSet.newDSpaceCommunitySet(
+                communities.add(DSpaceSet.newDSpaceCommunitySet(
                     community.getHandle(),
                     community.getName()));
             }
         } catch (SQLException e) {
             log.error(e.getMessage(), e);
         }
-        return array;
+        return communities;
     }
 
     /**
-     * Produce a list of DSpaceCollectionSet.  The list is a segment of the full
-     * list of Collection ordered alphabetically by name.
+     * Produce a list of DSpaceCollectionSet.  The list is the full
+     * list of Collections ordered alphabetically by name.
      *
-     * @param offset start this far down the list of Collection.
-     * @param length return up to this many Sets.
-     * @return some Sets representing the Collection list segment.
+     * @return the Collection list with collections converted into DSpaceSets
      */
-    private List<Set> collection(int offset, int length) {
-        List<Set> array = new ArrayList<Set>();
-
+    private List<Set> collections() {
+        List<Set> collections = new ArrayList<>();
         try {
-            List<Collection> collectionList = collectionService.findAll(_context, length, offset);
-
+            List<Collection> collectionList = collectionService.findAll(_context);
             for (Collection collection : collectionList) {
-                array.add(DSpaceSet.newDSpaceCollectionSet(
+                collections.add(DSpaceSet.newDSpaceCollectionSet(
                     collection.getHandle(),
                     collection.getName()));
             }
         } catch (SQLException e) {
             log.error(e.getMessage(), e);
         }
-        return array;
+        return collections;
     }
 
-    private List<Set> ddcSets() {
-        List<Set> array = new ArrayList<Set>();
+    private List<DSpaceSet> ddcs() {
+        HashSet<DSpaceSet> ddcSet = new HashSet<>();
 
         try {
             MetadataField ddcMetadataField = metadataFieldService.findByElement(
@@ -138,42 +111,52 @@ public class DSpaceSetRepository implements SetRepository {
                 "subject",
                 "ddc");
             List<MetadataValue> ddcs = metadataValueService.findByField(_context, ddcMetadataField);
-            for (MetadataValue ddc : ddcs) {
-                array.add(DSpaceSet.newDSpaceDDCSet(ddc.getValue()));
+            for (MetadataValue ddcValue : ddcs) {
+                var ddcNumbers = DdcUtils.extractDdcNumbers(ddcValue.getValue());
+                for (String ddcNumber : ddcNumbers) {
+                    log.debug("DDC added to array: " + ddcNumber);
+                    ddcSet.add(DSpaceSet.newDSpaceDDCSet(ddcNumber));
+                }
             }
         } catch (SQLException | IOException e) {
             log.error(e.getMessage(), e);
         }
-        return array;
+        return ddcSet.stream().toList();
     }
 
     @Override
     public ListSetsResult retrieveSets(int offset, int length) {
         // database sets
         log.debug("Querying sets. Offset: " + offset + " - Length: " + length);
-        List<Set> array = new ArrayList<Set>();
-        int communityCount = this.getCommunityCount();
-        log.debug("Communities: " + communityCount);
-        int collectionCount = this.getCollectionCount();
-        log.debug("Collections: " + collectionCount);
 
-        if (offset < communityCount) {
-            if (offset + length > communityCount) {
-                // Add some collections
-                List<Set> tmp = community(offset, length);
-                array.addAll(tmp);
-                array.addAll(collection(0, length - tmp.size()));
-            } else {
-                array.addAll(community(offset, length));
-            }
-        } else if (offset < communityCount + collectionCount) {
-            array.addAll(collection(offset - communityCount, length));
+        var communities = communities();
+        var collections = collections();
+        var ddcs = ddcs();
+
+        int communityCount = communities.size();
+        log.debug("Communities: " + communityCount);
+        int collectionCount = collections.size();
+        log.debug("Collections: " + collectionCount);
+        int ddcCount = ddcs.size();
+        log.debug("DDC Count: " + ddcCount);
+
+        List<Set> combined = Stream.concat(
+            communities.stream(), Stream.concat(collections.stream(), ddcs.stream())).toList();
+        int totalCount = combined.size();
+        log.debug("Total count: " + totalCount);
+
+        List<Set> page;
+        if (offset < 0) {
+            page = List.of();
+        } else if (length > totalCount) {
+            page = combined.subList(offset, totalCount);
+        } else {
+            page = combined.subList(offset, length);
         }
-        log.debug("Has More Results: "
-                      + ((offset + length < communityCount + collectionCount) ? "Yes"
-            : "No"));
-        return new ListSetsResult(offset + length < communityCount
-            + collectionCount, array, communityCount + collectionCount);
+
+        var hasMoreResults = offset + length < totalCount;
+        log.debug("Has More Results: " + ((hasMoreResults) ? "Yes" : "No"));
+        return new ListSetsResult(hasMoreResults, page, totalCount);
     }
 
     @Override
@@ -206,6 +189,10 @@ public class DSpaceSetRepository implements SetRepository {
             } catch (SQLException ex) {
                 log.error(ex.getMessage(), ex);
             }
+        } else if (setSpec.startsWith("ddc:")) {
+            var givenSet = DSpaceSet.newDSpaceDDCSet(setSpec.replace("ddc:", ""));
+            var ddcs = ddcs();
+            return ddcs.stream().anyMatch(ddcSet -> ddcSet.equals(givenSet));
         }
         return false;
     }
