@@ -54,4 +54,16 @@ public class DSpaceSet extends Set {
     public int hashCode() {
         return getSetSpec().hashCode();
     }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o == this) {
+            return true;
+        }
+        if (!(o instanceof DSpaceSet)) {
+            return false;
+        }
+        DSpaceSet other = (DSpaceSet) o;
+        return getSetSpec().equals(other.getSetSpec());
+    }
 }
