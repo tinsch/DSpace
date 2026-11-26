@@ -125,9 +125,9 @@ public class DSpaceSetRepository implements SetRepository {
     }
 
     @Override
-    public ListSetsResult retrieveSets(int offset, int length) {
+    public ListSetsResult retrieveSets(int offset, int pageSize) {
         // database sets
-        log.debug("Querying sets. Offset: " + offset + " - Length: " + length);
+        log.debug("Querying sets. Offset: " + offset + " - Page size: " + pageSize);
 
         var communities = communities();
         var collections = collections();
@@ -148,13 +148,13 @@ public class DSpaceSetRepository implements SetRepository {
         List<Set> page;
         if (offset < 0) {
             page = List.of();
-        } else if (length > totalCount) {
+        } else if (offset + pageSize > totalCount) {
             page = combined.subList(offset, totalCount);
         } else {
-            page = combined.subList(offset, length);
+            page = combined.subList(offset, offset + pageSize);
         }
 
-        var hasMoreResults = offset + length < totalCount;
+        var hasMoreResults = offset + pageSize < totalCount;
         log.debug("Has More Results: " + ((hasMoreResults) ? "Yes" : "No"));
         return new ListSetsResult(hasMoreResults, page, totalCount);
     }
