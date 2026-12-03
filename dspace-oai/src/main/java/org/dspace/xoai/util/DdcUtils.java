@@ -1,3 +1,10 @@
+/**
+ * The contents of this file are subject to the license and copyright
+ * detailed in the LICENSE and NOTICE files at the root of the source
+ * tree and available online at
+ *
+ * http://www.dspace.org/license/
+ */
 package org.dspace.xoai.util;
 
 import java.util.ArrayList;
@@ -16,7 +23,7 @@ public class DdcUtils {
      * Extract three-digit DDC numbers from a given string.
      * The Method returns an empty list if the input is null or no number is found.
      *
-     * @param ddcString
+     * @param ddcString ddc metadata value
      * @return List of ddc numbers as Strings
      */
     public static List<String> extractDdcNumbers(String ddcString) {
