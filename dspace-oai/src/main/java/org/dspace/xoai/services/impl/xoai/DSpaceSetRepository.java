@@ -146,7 +146,7 @@ public class DSpaceSetRepository implements SetRepository {
         log.debug("Total count: " + totalCount);
 
         List<Set> page;
-        if (offset < 0) {
+        if (offset < 0 || offset > totalCount) {
             page = List.of();
         } else if (offset + pageSize > totalCount) {
             page = combined.subList(offset, totalCount);
