@@ -32,6 +32,8 @@ import com.lyncode.xoai.dataprovider.xml.xoaiconfig.ContextConfiguration;
 import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
+import org.dspace.builder.ItemBuilder;
+import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.services.ConfigurationService;
 import org.dspace.xoai.services.api.EarliestDateResolver;
@@ -182,9 +184,14 @@ public class OAIpmhIT extends AbstractControllerIntegrationTest {
         Community parentCommunity = CommunityBuilder.createCommunity(context)
                                                     .withName("Parent Community")
                                                     .build();
-        CollectionBuilder.createCollection(context, parentCommunity)
+        Collection childCollection = CollectionBuilder.createCollection(context, parentCommunity)
                          .withName("Child Collection")
                          .build();
+
+        ItemBuilder.createItem(context, childCollection)
+            .withAuthor("Test")
+            .withMetadata("dc", "subject", "ddc", "501 Test")
+            .build();
         context.restoreAuthSystemState();
 
         var xoaiConfig = readConfiguration(resourceResolver.getResource(XOAI_CONFIGURATION_FILE));
@@ -205,9 +212,9 @@ public class OAIpmhIT extends AbstractControllerIntegrationTest {
                    // Collection set should exist
                    .andExpect(xpath("(//set/setSpec[contains(.,'col_')])").exists())
                    .andExpect(xpath("(//set/setName[contains(.,'Child Collection')])").exists())
-                   // At least one ddc set should exist
-                   .andExpect(xpath("(//set/setSpec[contains(.,'ddc')])").exists())
-                   .andExpect(xpath("(//set/setName[contains(.,'DDC')])").exists())
+                   // DDC set should exist
+                   .andExpect(xpath("(//set/setSpec[contains(.,'ddc:501')])").exists())
+                   .andExpect(xpath("(//set/setName[contains(.,'DDC 501')])").exists())
                    // No resumption token should be returned, we configured this test to list 200 sets
                    .andExpect(xpath("//resumptionToken").doesNotExist())
         ;
